@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YouTube Transkript</title>
+<style>
+  :root { color-scheme: light dark; --accent: #d32f2f; }
+  body { font-family: system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+  h1 { font-size: 1.5rem; }
+  form { display: flex; gap: .5rem; flex-wrap: wrap; }
+  input[type=url] { flex: 1 1 360px; padding: .6rem; font-size: 1rem; }
+  select, button { padding: .6rem; font-size: 1rem; }
+  button { background: var(--accent); color: #fff; border: 0; border-radius: 4px; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: wait; }
+  #status { margin: 1rem 0; min-height: 1.5em; }
+  .error { color: var(--accent); }
+  .toolbar { display: none; gap: .5rem; margin-bottom: .5rem; flex-wrap: wrap; align-items: center; }
+  .toolbar button { background: #555; }
+  #output { white-space: pre-wrap; border: 1px solid #8884; border-radius: 4px; padding: 1rem; max-height: 60vh; overflow: auto; }
+  .ts { color: #888; font-variant-numeric: tabular-nums; margin-right: .5rem; }
+</style>
+</head>
+<body>
+<h1>YouTube Transkript Çıkarıcı</h1>
+<form id="form">
+  <input type="url" id="url" placeholder="https://www.youtube.com/watch?v=..." required>
+  <select id="lang">
+    <option value="">Otomatik dil</option>
+    <option value="tr">Türkçe</option>
+    <option value="en">İngilizce</option>
+  </select>
+  <button type="submit" id="go">Transkript Çıkar</button>
+</form>
+<div id="status"></div>
+<div class="toolbar" id="toolbar">
+  <label><input type="checkbox" id="showTs" checked> Zaman damgaları</label>
+  <button type="button" id="copy">Kopyala</button>
+  <button type="button" id="download">.txt indir</button>
+</div>
+<div id="output" hidden></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let data = null;
+
+const fmt = s => {
+  s = Math.floor(s);
+  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
+  const pad = n => String(n).padStart(2, "0");
+  return (h ? h + ":" : "") + pad(m) + ":" + pad(sec);
+};
+
+const asText = () => $("showTs").checked
+  ? data.segments.map(s => `[${fmt(s.start)}] ${s.text}`).join("\n")
+  : data.text;
+
+function render() {
+  const out = $("output");
+  out.textContent = "";
+  if ($("showTs").checked) {
+    for (const s of data.segments) {
+      const line = document.createElement("div");
+      const ts = document.createElement("a");
+      ts.className = "ts";
+      ts.href = `https://www.youtube.com/watch?v=${data.video_id}&t=${Math.floor(s.start)}s`;
+      ts.target = "_blank";
+      ts.textContent = fmt(s.start);
+      line.append(ts, s.text);
+      out.append(line);
+    }
+  } else {
+    out.textContent = data.text;
+  }
+}
+
+$("form").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("go").disabled = true;
+  $("status").className = "";
+  $("status").textContent = "Transkript alınıyor...";
+  $("output").hidden = true;
+  $("toolbar").style.display = "none";
+  try {
+    const res = await fetch("/api/transcript", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: $("url").value, language: $("lang").value || null }),
+    });
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.detail || "Bilinmeyen hata");
+    data = body;
+    $("status").textContent =
+      `Dil: ${data.language}${data.is_generated ? " (otomatik)" : ""} · ${data.segments.length} satır`;
+    render();
+    $("output").hidden = false;
+    $("toolbar").style.display = "flex";
+  } catch (err) {
+    $("status").className = "error";
+    $("status").textContent = err.message;
+  } finally {
+    $("go").disabled = false;
+  }
+});
+
+$("showTs").addEventListener("change", render);
+$("copy").addEventListener("click", async () => {
+  await navigator.clipboard.writeText(asText());
+  $("copy").textContent = "Kopyalandı!";
+  setTimeout(() => $("copy").textContent = "Kopyala", 1500);
+});
+$("download").addEventListener("click", () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([asText()], { type: "text/plain" }));
+  a.download = `transkript-${data.video_id}.txt`;
+  a.click();
+});
+</script>
+</body>
+</html>
