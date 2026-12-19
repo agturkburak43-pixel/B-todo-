@@ -6,7 +6,9 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from youtube_transcript_api import (
+    IpBlocked,
     NoTranscriptFound,
+    RequestBlocked,
     TranscriptsDisabled,
     VideoUnavailable,
     YouTubeTranscriptApi,
@@ -65,6 +67,12 @@ def get_transcript(req: TranscriptRequest):
         raise HTTPException(404, "Video bulunamadı veya erişilemiyor.")
     except (NoTranscriptFound, StopIteration):
         raise HTTPException(404, "Bu video için transkript yok.")
+    except (RequestBlocked, IpBlocked):
+        raise HTTPException(
+            503,
+            "YouTube bu sunucunun IP adresini engelledi. "
+            "Uygulamayı kendi bilgisayarında çalıştır veya proxy kullan.",
+        )
     except YouTubeTranscriptApiException as exc:
         raise HTTPException(502, f"YouTube hatası: {type(exc).__name__}")
     except Exception as exc:  # ağ hataları vb.
