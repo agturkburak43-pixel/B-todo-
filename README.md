@@ -13,6 +13,23 @@ uvicorn app:app --reload
 
 Tarayıcıda aç: http://127.0.0.1:8000
 
+## Tablette açma
+
+Uygulama bilgisayarında çalışır, tablet aynı Wi-Fi ağından bağlanır.
+
+1. Bilgisayarda çalıştır:
+   ```bash
+   python run.py
+   ```
+2. Terminalde yazan `Tablette: http://192.168.x.x:8000` adresini tablet tarayıcısında aç.
+3. İstersen ana ekrana ekle, uygulama gibi tam ekran açılır:
+   - iPad (Safari): Paylaş → Ana Ekrana Ekle
+   - Android (Chrome): ⋮ menü → Ana ekrana ekle
+
+Bağlanamazsan bilgisayarın güvenlik duvarında 8000 portuna izin ver (Windows ilk çalıştırmada sorar: "Özel ağlar"ı işaretle).
+
+`run.py` sunucuyu yerel ağdaki tüm cihazlara açar. Yalnızca ev veya güvendiğin ağlarda kullan.
+
 ## Notlar
 
 - Desteklenen link biçimleri: `watch?v=`, `youtu.be/`, `shorts/`, `embed/`, `live/` veya çıplak 11 karakterlik video ID.
